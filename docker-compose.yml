@@ -1,0 +1,6 @@
+services:
+  storage-node:
+    build: .
+    container_name: storage-node
+    volumes:
+      - ./data:/app/data

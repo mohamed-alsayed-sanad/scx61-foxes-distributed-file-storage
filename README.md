@@ -88,3 +88,12 @@ Current progress includes:
 This project is developed for the **SCx61 Distributed Systems** course.
 
 © 2026 Team Foxes
+## Our Extension
+
+Heartbeat-based failure detection and automatic file replication between storage nodes.
+
+## Team
+
+Team Foxes
+
+Distributed File Storage System
