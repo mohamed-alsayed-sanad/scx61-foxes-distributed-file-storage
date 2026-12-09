@@ -9,7 +9,7 @@
 - Mohamed ElSayed Sanad (Team Leader)
 - Mohamed Khadr
 - Mohamed Ashraf Othman
-- Mohamed Ahmed Mogahed
+- Mohamed Ahmed Elsayed Megahed
 - Mohamed Ashraf Ibrahim
 
 ---
