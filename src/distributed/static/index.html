@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Distributed File Storage</title>
+<style>body{font:15px system-ui;margin:auto;max-width:1000px;padding:16px;background:#f4f6f8;color:#17202a}button,input{font:inherit;padding:8px 12px;margin:4px;border:1px solid #bcc;border-radius:6px}#cards{display:flex;flex-wrap:wrap;gap:12px}#cards div{background:#fff;padding:16px;border-radius:10px;flex:1 1 180px}b{display:block;font-size:24px}.t{overflow-x:auto;background:#fff}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #dde;text-align:left;vertical-align:top}</style>
+<h1>Distributed File Storage</h1>
+<nav><button onclick="show('home')">Dashboard</button><button onclick="show('files')">Search &amp; Files</button><button onclick="show('nodes')">Nodes</button></nav><p id="msg"></p>
+<section id="home"><div id="cards"></div></section>
+<section id="files" hidden><input id="q" placeholder="Search by filename" oninput="load()"><input type="file" id="up"><button onclick="upload()">Upload</button><div class="t"><table id="ft"></table></div></section>
+<section id="nodes" hidden><div class="t"><table id="nt"></table></div></section>
+<script>
+const $=i=>document.getElementById(i), esc=s=>String(s??'-').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
+const get=async u=>{const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json()};
+const row=(a,t='td')=>'<tr>'+a.map(x=>`<${t}>${x}</${t}>`).join('')+'</tr>';
+function show(id){for(const s of document.querySelectorAll('section'))s.hidden=s.id!==id}
+async function load(){try{
+ const q=$('q').value,[d,f,n]=await Promise.all([get('/dashboard'),get('/files?q='+encodeURIComponent(q)),get('/nodes')]);
+ if(q!==$('q').value)return;
+ $('cards').innerHTML=[['Total files',d.total_files],['Active nodes',d.active_nodes],['Total storage',size(d.total_storage)],['Used',size(d.used_storage)],['Available',size(d.available_storage)],['System status',d.status]].map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('');
+ $('ft').innerHTML=row(['Filename','Size','Uploaded','Storage node','Replicas','Chunk locations','Actions'],'th')+f.map(x=>{const u=encodeURIComponent(x.name);return row([esc(x.name),size(x.size),new Date(x.uploaded*1000).toLocaleString(),esc(x.storage_node),esc(x.replica_nodes.join(', ')||'-'),x.chunks.map(c=>esc('#'+c.idx+': '+c.nodes.join(', '))).join('<br>'),`<a href="/download/${u}">Download</a> <button data-n="${esc(x.name)}">Delete</button>`])}).join('');
+ $('nt').innerHTML=row(['Node','Status','Used / capacity','Files','Last heartbeat'],'th')+n.map(x=>row([esc(x.id),x.online?'🟢 online':'🔴 offline',size(x.used)+' / '+size(x.capacity),x.files,x.age+' s ago'])).join('');
+}catch(e){$('msg').textContent='Backend unreachable: '+e.message}}
+async function upload(){const f=$('up').files[0];if(!f)return;const b=new FormData();b.append('file',f);$('msg').textContent='Uploading…';const r=await fetch('/upload',{method:'POST',body:b});$('msg').textContent=r.ok?'Uploaded':'Upload failed ('+r.status+')';load()}
+$('ft').onclick=async e=>{const n=e.target.dataset.n;if(n&&confirm('Delete '+n+'?')){const r=await fetch('/files/'+encodeURIComponent(n),{method:'DELETE'});$('msg').textContent=r.ok?'Deleted':'Delete failed';load()}};
+load();setInterval(load,4000);
+</script>

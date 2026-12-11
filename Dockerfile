@@ -6,4 +6,5 @@ COPY . .
 
 RUN pip install -r requirements.txt
 
-CMD ["python", "src/distributed/storage_node.py"]
+ENV HOST=0.0.0.0
+CMD ["python", "run.py"]

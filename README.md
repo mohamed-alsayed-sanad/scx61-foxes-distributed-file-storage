@@ -97,3 +97,51 @@ Heartbeat-based failure detection and automatic file replication between storage
 Team Foxes
 
 Distributed File Storage System
+---
+
+## Running the System
+
+Install and run locally (Python 3.9+): `pip install -r requirements.txt` then `python run.py`, and open http://127.0.0.1:5000
+
+Docker: `docker compose up --build` (stop: `docker compose down`; add `-v` to erase data). Simulate a failure: `docker compose stop storage-node-1`
+
+Client: `python src/distributed/client.py upload|download|search|delete <path or name>`
+
+Tests (stop the app first): `python tests/test_system.py`
+
+## Architecture
+
+```
+Browser / client.py
+        | REST
+     web.py :5000 ------> metadata_server.py :5001 (SQLite)
+        | 1 MB chunks, 2 copies        ^ register + heartbeat (3 s)
+        v                              |
+   storage-node-1   storage-node-2   storage-node-3
+```
+
+A node is offline after 10 s without a heartbeat; the web service then copies its chunks to another node.
+
+## API
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/files?q=text` | list / search files |
+| GET | `/files/<name>` | metadata and chunk locations |
+| POST | `/upload` | multipart field `file` (same name overwrites) |
+| GET | `/download/<name>` | download |
+| DELETE | `/files/<name>` | delete |
+| GET | `/nodes` | nodes, usage, heartbeat |
+| GET | `/dashboard` | totals and status |
+
+## Folder Structure (added)
+
+```
+run.py                  starts everything locally
+src/distributed/        metadata_server.py, storage_node.py, web.py, client.py, static/index.html
+tests/test_system.py    end-to-end test
+```
+
+## Limitations
+
+No authentication. Chunks deleted while their node is offline stay on its disk.
