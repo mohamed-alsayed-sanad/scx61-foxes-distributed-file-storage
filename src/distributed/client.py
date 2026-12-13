@@ -1,3 +1,17 @@
+"""
+Client Module
+Team member: Mohamed Ashraf Othman
+
+Supports file upload, download, search and deletion
+through HTTP requests to the distributed storage server.
+
+Usage:
+    python client.py upload example.txt
+    python client.py download example.txt
+    python client.py search example
+    python client.py delete example.txt
+"""
+
 import os, sys, requests
 from urllib.parse import quote
 API = os.getenv("API_URL", "http://127.0.0.1:5000")
