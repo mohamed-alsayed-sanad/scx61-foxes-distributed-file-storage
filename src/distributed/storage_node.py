@@ -1,3 +1,11 @@
+"""
+Storage Node Module
+
+Team member: Mohamed Khder
+
+Handles chunk storage, retrieval, and deletion.
+Sends periodic heartbeats to the Metadata Server.
+"""
 import os, threading, time, requests
 from flask import Flask, request, send_file, abort
 
