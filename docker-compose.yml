@@ -1,3 +1,7 @@
+# Storage Nodes Configuration
+# Team member: Mohamed Khder
+# Defines three independent Storage Node containers.
+# Each node has its own ID and storage volume.
 x-app: &app
   build: .
   restart: unless-stopped
