@@ -1,13 +1,18 @@
 import os, subprocess, sys, time
-SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src", "distributed")
+ROOT = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(ROOT, "src", "distributed")
 
-def start(data=".runtime"):
+def start(data=os.path.join(ROOT, ".runtime"), nodes=3, web_port=5000, meta_port=5001, base_port=5100, quiet=False):
+    """Start metadata server + <nodes> storage nodes + web service as local processes."""
     def run(script, **env):
-        return subprocess.Popen([sys.executable, os.path.join(SRC, script)], env={**os.environ, "DATA_DIR": data, **env})
-    procs = {"meta": run("metadata_server.py", PORT="5001")}
-    for i in (1, 2, 3, 4):
-        procs[f"node-{i}"] = run("storage_node.py", NODE_ID=f"node-{i}", PORT=str(5100 + i))
-    procs["web"] = run("web.py", PORT="5000")
+        return subprocess.Popen([sys.executable, os.path.join(SRC, script)],
+                                env={**os.environ, "DATA_DIR": data, **env},
+                                stdout=subprocess.DEVNULL if quiet else None, stderr=subprocess.DEVNULL if quiet else None)
+    meta_url = f"http://127.0.0.1:{meta_port}"
+    procs = {"meta": run("metadata_server.py", PORT=str(meta_port))}
+    for i in range(1, nodes + 1):
+        procs[f"node-{i}"] = run("storage_node.py", NODE_ID=f"node-{i}", PORT=str(base_port + i), METADATA_URL=meta_url)
+    procs["web"] = run("web.py", PORT=str(web_port), METADATA_URL=meta_url)
     return procs
 
 if __name__ == "__main__":

@@ -1,104 +1,80 @@
-# Distributed file storage: 4-node chunked replication with an MPI engine, verified against a serial baseline
+# Distributed File Storage: files split into 1 MB chunks, 2 replicas each, survives a node crash (full re-replication in about 10-20 s)
 
-Files are cut into 1 MiB chunks, verified with SHA-256 and stored on two different nodes; one crashed node never loses data.
-(Measured speedup: see section 7.)
-
-## 2. Team
-**Team Foxes** - SCx61 Distributed Computing, BFCAI Benha University, Fall 2026
+## Team
+**Team Foxes** - SCx61 Distributed Computing, BFCAI Benha University, Fall 2026.
 
 | Member | GitHub |
-|---|---|
-| Mohamed ElSayed Sanad (Team Leader) | @mohamed-alsayed-sanad |
-| Mohamed Khedr | @<handle> |
-| Mohamed Ashraf Othman | @<handle> |
-| Mohamed Ahmed Elsayed Megahed | @<handle> |
-| Mohamed Ashraf Ibrahim Anwar | @<handle> |
+|--------|--------|
+| Mohamed ElSayed Sanad (Team Leader) | @TODO |
+| Mohamed Khedr | @TODO |
+| Mohamed Ashraf Othman | @TODO |
+| Mohamed Ahmed Elsayed Megahed | @TODO |
+| Mohamed Ashraf Ibrahim Anwar | @TODO |
 
-## 3. Demo
-- Video (3-5 min): **<paste YouTube / Drive link>**
-- LinkedIn post: **<paste link after publishing>**
-- Screenshots: ![correctness](docs/screenshots/correctness_pass.png) ![benchmark](docs/screenshots/benchmark_summary.png)
+## Demo
+- Video (3-5 min): TODO_VIDEO_LINK
+- ![demo](docs/screenshots/dashboard.png)
 
-## 4. The problem
-Storing everything on one server means one failure loses or blocks every file, one disk limits capacity, and many users share one bottleneck.
-Teams that store files (backups, media, logs) need the data split over several machines, kept in two copies, checked for corruption,
-and repaired automatically when a machine dies. One machine cannot give availability, only more capacity at a higher price.
+## The problem
+A single file server is a single point of failure: if its disk or machine dies, every file is unavailable or lost, and one machine's capacity and bandwidth cap the whole service. Anyone storing important files (teams, labs, small companies) needs the data to stay readable when a machine fails, and to grow by adding machines. We built a small distributed store that splits files across several storage nodes, keeps two copies of every chunk, and repairs itself after a failure.
 
-## 5. Architecture
+## Architecture
+The project has two distributed implementations of the same task: a **Ray** version (`ray_store.py`, used for the benchmark) and an **HTTP cluster** (Flask services in Docker, with web dashboard, heartbeats and automatic repair, used for the fault-tolerance extension).
+
 ![architecture](docs/architecture.png)
 
-- **web** (Flask :5000): REST + dashboard; cuts files into 1 MiB chunks, hashes them, writes two replicas, serves downloads.
-- **metadata-server** (Flask :5001, SQLite): file/chunk/replica table, receives node heartbeats (every 3 s; offline after 10 s).
-- **storage-node-1..4** (Flask :5101): store chunks on their own volume; a repair loop in `web` restores 2 live copies after a failure.
-- **MPI engine** (`src/distributed/mpi_storage.py`): rank 0 = coordinator, ranks 1..W = storage nodes. Moves between them: chunk bytes + SHA (rank 0 -> node), ack (node -> rank 0), chunk bytes on download.
-- **Serial baseline** (`src/serial/storage.py`): the same pipeline in one process, same chunking, placement and compression (`src/common/layout.py`).
+- **Web service** (`web.py`, :5000): REST API and dashboard; splits uploads into 1 MB chunks, computes SHA-256, writes each chunk to 2 nodes, verifies checksums on download, runs the repair loop every 10 s.
+- **Metadata server** (`metadata_server.py`, :5001): SQLite database of files, chunk replicas and nodes; marks a node offline after 10 s without heartbeat.
+- **Storage nodes** (`storage_node.py`): store chunk files on disk and send a heartbeat every 3 s.
+- **Ray workers** (`ray_store.py`): each storage worker is a Ray actor (a separate process) with its own directory; the driver sends each 1 MB chunk to 2 different workers and reads chunks back in parallel.
+- **Client** (`client.py`): command-line upload / download / search / delete.
+- What moves between them: chunk bytes (web <-> nodes over HTTP), metadata (web <-> metadata server), heartbeats (nodes -> metadata server).
 
-## 6. Quick start
-Needs Docker only.
+## Quick start
 ```bash
-git clone https://github.com/mohamed-alsayed-sanad/scx61-foxes-distributed-file-storage.git && cd scx61-foxes-distributed-file-storage
-docker compose up -d --build   # metadata + 4 nodes + web + mpi container
-make run                       # serial vs MPI on the sample, compare, crash a node, download anyway
-make test                      # correctness (PASS/FAIL) + live system test
-make bench                     # 1/2/4/6 workers x 3 runs -> benchmarks/results.csv, docs/speedup.png
+git clone https://github.com/<you>/scx61-foxes-distributed-file-storage.git && cd scx61-foxes-distributed-file-storage
+docker compose up -d --build
+make run        # uploads data/sample/sample_2_5MB.bin through the cluster, downloads it, checks it is identical
+make bench      # 1, 2, 4, 6 workers x 3 runs -> benchmarks/results.csv + docs/speedup.png
 docker compose down
 ```
-Dashboard: http://localhost:5000/dashboard. Live failure demo: `make fail` (stops `storage-node-1`).
-Without Docker (needs OpenMPI): `pip install -r requirements.txt && bash run.sh run`.
+Dashboard: http://127.0.0.1:5000. Correctness test: `make test` (runs locally, needs `pip install -r requirements.txt`).
+No Docker? `pip install -r requirements.txt && python run.py`.
 
-CLI of the REST system: `python src/distributed/client.py upload|download|search|delete <path or name>`.
-REST: `GET /files?q=`, `GET /files/<name>`, `POST /upload`, `GET /download/<name>`, `DELETE /files/<name>`, `GET /nodes`, `GET /dashboard`.
+## Results
+Workload: 8 files of 16 MB (128 MB total, fixed seeds). Each file is split into 1 MB chunks, stored with 2 replicas and read back (SHA-256 verified). Workers = Ray storage actors (`src/distributed/ray_store.py`). Median of 3 runs (`benchmarks/results.csv`). Speedup = T(1)/T(N), efficiency = speedup/N.
 
-## 7. Results
-Upload of a 64 MB generated file (`data/download.sh`), median of 3 runs (`benchmarks/results.csv`). Speedup = T(1 worker) / T(N workers), efficiency = speedup / N.
-
-| workers | median time (s) | speedup vs 1 worker | efficiency | speedup vs serial |
-|---|---|---|---|---|
-| 1 | 4.528 | 1.0 | 1.0 | 0.99 |
-| 2 | 4.509 | 1.0 | 0.5 | 1.0 |
-| 4 | 4.679 | 0.97 | 0.24 | 0.96 |
-| 6 | 4.663 | 0.97 | 0.16 | 0.96 |
-| serial | 4.494 | - | - | 1.0 |
+| Workers | Median time (s) | Speedup | Efficiency |
+|---|---|---|---|
+| 1 | 2.51 | 1.00x | 100% |
+| 2 | 1.91 | 1.31x | 66% |
+| 4 | 1.33 | 1.89x | 47% |
+| 6 | 1.25 | 2.00x | 33% |
+| serial (1 process, no network) | 2.06 | - | - |
 
 ![speedup](docs/speedup.png)
 
-> **Measurement environment: these committed numbers were produced on a machine with 1 CPU core, so no parallel hardware was available.**
-> Result: flat speedup (about 1.0x) and about 1% MPI overhead versus the serial version. Run `make bench` on a multi-core machine and commit the new
-> `results.csv`/`speedup.png`; update this table and the title line with the number you measure.
+**Reading the result:** distribution gives a real speedup: 2.00x with 6 workers (1.89x with 4) over 1 worker, and from 4 workers on it is faster than the serial baseline (1.25 s vs 2.06 s, about 1.65x). With 1 worker it is slower than serial (2.51 s vs 2.06 s) because Ray adds communication and serialization overhead. **Why scaling stops** (efficiency falls from 66% at 2 workers to 33% at 6): (1) the driver process reads each file and collects every chunk, so part of the work stays serial (Amdahl's law); (2) the work per chunk is small (one SHA-256 and one 1 MB write), so moving the bytes between processes through the Ray object store costs a large share of the time; (3) all workers run on the same machine and share its CPU cores and disk, so adding workers beyond the available cores or disk bandwidth gives no extra hardware. The real value of the system is availability (2 replicas on different workers) and capacity across machines.
 
-Why scaling stops: (1) the number of CPU cores bounds the speedup, workers beyond the core count only share time slices; (2) the coordinator reads the file,
-hashes every chunk and sends every byte twice, so that part is serial (Amdahl's law); (3) every chunk crosses MPI (pickle + copy), which costs more than it saves for small inputs.
+## Correctness
+`tests/test_correctness.py` generates a file with a fixed seed (5.3 MB), runs it through the serial version (`src/serial/storage.py`), the Ray version (`src/distributed/ray_store.py`) and the HTTP cluster, and compares SHA-256 of the original and of the three outputs, plus the chunk count. It prints `PASS` or `FAIL` (`make test`). `tests/test_system.py` additionally checks search, delete, and that downloads still work after a node is killed.
 
-**Our extension: fault tolerance.** Download after crashing storage nodes (W=4, simulated crash: the node stops answering):
+## Our extension
+**Fault-tolerance test with measured recovery**: we kill a storage node while it holds data (`benchmarks/fault_tolerance.py`, 3 runs) and measure: file still downloadable immediately (yes in 3/3 runs), time until the node is marked offline (about 9.6 s, matching the 10 s heartbeat timeout), and time until every chunk again has 2 live replicas through automatic re-replication (9.9 s, 19.7 s, 19.8 s - it depends on where the 10 s repair loop is). Raw data: `benchmarks/fault_tolerance.csv`.
 
-| scenario | outcome |
-|---|---|
-| no failure | recovered |
-| 1 node crashed | recovered |
-| 2 non-adjacent nodes crashed | recovered |
-| 2 adjacent nodes crashed | DATA LOST (expected) |
+## What broke and how we fixed it
+TODO: 3 lines about the real failure + link to [docs/FAILURE_LOG.md](docs/FAILURE_LOG.md).
 
-One crash is always survived, two crashes only when the nodes are not neighbours, because chunk i lives on nodes i%W and (i+1)%W. The loss is detected, not silent.
+## Limitations and next steps
+- Speedup stops at about 2x with 6 workers on one machine (driver bottleneck, communication cost, shared CPU and disk); real gains need workers on separate machines and heavier work per chunk.
+- Web service and metadata server are single points of failure (only storage nodes are replicated).
+- No authentication; chunks deleted while their node is offline stay on that node's disk.
+- Repair runs every 10 s, so recovery time has a 0-10 s jitter. Next: metadata replication, load balancing, authentication.
 
-## 8. Correctness
-`tests/test_correctness.py` (run by `make test`) uploads the same input with the serial and the MPI version for W = 1, 2, 3 and checks:
-identical `manifest.json` (SHA-256 and placement of every chunk), every stored chunk file byte-identical, MPI download SHA-256 equals the original.
-It then crashes nodes (extension) and prints `PASS` or `FAIL`. `tests/test_system.py` tests the live REST system (upload, search, node kill, re-replication, delete).
+## Tech stack
+Python 3.11 (Docker image `python:3.11-slim`), Ray 2.61.0, Flask 3.1.3, requests 2.34.2, SQLite, matplotlib 3.11.2 (charts), Docker Compose.
 
-## 9. What broke and how we fixed it
-The MPI download hung forever when a chunk had lost both replicas: rank 0 raised an error and exited while the storage ranks waited in `recv()`.
-We found it by reading the failing path, fixed it with a `try/finally` that always sends STOP, and proved it with `rc=1` and a PASS test run.
-Details: [docs/FAILURE_LOG.md](docs/FAILURE_LOG.md).
+## Acknowledgements
+SCx61 Distributed Computing, Faculty of Computers and AI, Benha University - thanks to the instructor and the TA (Nourhan). No external dataset: test data is generated with a fixed seed (see `data/README.md`).
 
-## 10. Limitations and next steps
-- The committed benchmark comes from a 1-core machine (no speedup possible); re-measure on multi-core hardware.
-- MPI node crash is simulated (node stops answering); a real `kill` aborts an MPI job, so true recovery needs MPI fault tolerance (ULFM) or Ray/Spark.
-- Rank 0 is a bottleneck and single point of failure; metadata server is a single point of failure in the REST system.
-- No authentication; chunks deleted while a node is offline can remain on its disk.
-- Next: parallel client reads, erasure coding instead of 2 full copies, authentication, an MPI-vs-Ray comparison.
-
-## 11. Tech stack
-Python 3.12 (Docker image `python:3.12-slim`), OpenMPI (Debian package) + mpi4py 4.1.2, Flask 3.1.3, requests 2.34.2, numpy 2.5.4, matplotlib 3.11.2, SQLite, Docker Compose.
-
-## 12. Acknowledgements
-SCx61 Distributed Computing, Faculty of Computers and AI, Benha University - instructor and TA. Data: generated by `data/generate.py` (no third-party dataset).
+LinkedIn post: TODO_LINK (add after publishing)

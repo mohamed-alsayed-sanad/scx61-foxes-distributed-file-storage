@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# Creates the benchmark input. There is no external dataset: the system stores ANY file,
-# so we use a seeded generator (reproducible, nothing to download, no licence issue).
-#   bash data/download.sh          -> data/bench_input.bin  (64 MB, text-like)
-#   BENCH_MB=256 bash data/download.sh
+# This project has no external dataset: its input is arbitrary files.
+# This script generates reproducible test files (fixed seed) into data/generated/.
+# Usage: bash data/download.sh [size_in_MB]   (default 64)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-MB="${BENCH_MB:-64}"
-python data/generate.py data/bench_input.bin "$MB" --kind text --seed 42
+SIZE_MB="${1:-64}"
+mkdir -p data/generated
+python3 - "$SIZE_MB" <<'PY'
+import random, sys
+mb = int(sys.argv[1])
+rng = random.Random(42)
+with open(f"data/generated/seed42_{mb}MB.bin", "wb") as f:
+    for _ in range(mb): f.write(rng.randbytes(2**20))
+print(f"wrote data/generated/seed42_{mb}MB.bin")
+PY

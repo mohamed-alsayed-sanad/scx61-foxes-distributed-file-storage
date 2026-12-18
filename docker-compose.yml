@@ -1,57 +1,35 @@
-# One command starts the whole cluster:  docker compose up -d --build
-#   metadata-server + 4 storage nodes + web (REST system, http://localhost:5000)
-#   mpi                               (MPI engine container: make run / make bench / make test)
 x-app: &app
   build: .
-  image: scx61-foxes:latest
   restart: unless-stopped
-
 x-node: &node
   <<: *app
   command: python src/distributed/storage_node.py
-
 services:
   metadata-server:
     <<: *app
     command: python src/distributed/metadata_server.py
-    volumes: [meta:/app/data]
-
+    volumes: [meta:/app/storage]
   storage-node-1:
     <<: *node
     environment: {NODE_ID: node-1, PORT: 5101, NODE_URL: "http://storage-node-1:5101", METADATA_URL: "http://metadata-server:5001"}
-    volumes: [n1:/app/data]
-
+    volumes: [n1:/app/storage]
   storage-node-2:
     <<: *node
     environment: {NODE_ID: node-2, PORT: 5101, NODE_URL: "http://storage-node-2:5101", METADATA_URL: "http://metadata-server:5001"}
-    volumes: [n2:/app/data]
-
+    volumes: [n2:/app/storage]
   storage-node-3:
     <<: *node
     environment: {NODE_ID: node-3, PORT: 5101, NODE_URL: "http://storage-node-3:5101", METADATA_URL: "http://metadata-server:5001"}
-    volumes: [n3:/app/data]
-
-  storage-node-4:
-    <<: *node
-    environment: {NODE_ID: node-4, PORT: 5101, NODE_URL: "http://storage-node-4:5101", METADATA_URL: "http://metadata-server:5001"}
-    volumes: [n4:/app/data]
-
+    volumes: [n3:/app/storage]
   web:
     <<: *app
     command: python src/distributed/web.py
     environment: {METADATA_URL: "http://metadata-server:5001"}
     ports: ["5000:5000"]
-
-  mpi:
+  bench:
     <<: *app
-    command: tail -f /dev/null
-    volumes:
-      - ./benchmarks:/app/benchmarks     # results.csv / summary.csv land on the host
-      - ./docs:/app/docs                 # speedup.png lands on the host
-
-volumes:
-  meta:
-  n1:
-  n2:
-  n3:
-  n4:
+    profiles: ["bench"]
+    restart: "no"
+    command: bash benchmarks/run_benchmarks.sh
+    volumes: [./benchmarks:/app/benchmarks, ./docs:/app/docs]
+volumes: {meta: , n1: , n2: , n3: }

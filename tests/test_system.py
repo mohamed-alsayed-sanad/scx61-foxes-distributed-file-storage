@@ -1,12 +1,10 @@
-"""Integration test of the live REST system (4 storage nodes): upload, search, download,
-node crash, automatic re-replication, delete.  Run: python tests/test_system.py"""
 import os, sys, tempfile, time, requests
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from run import start
 API = "http://127.0.0.1:5000"
 
 def wait(cond):
-    for _ in range(120):
+    for _ in range(60):
         try:
             if cond(): return
         except requests.RequestException: pass
@@ -14,10 +12,10 @@ def wait(cond):
     raise AssertionError("timeout")
 
 def test_system():
-    procs = start(tempfile.mkdtemp())
+    procs = start(tempfile.mkdtemp(), quiet=True)
     get = lambda p: requests.get(API + p, timeout=10)
     try:
-        wait(lambda: get("/dashboard").json()["active_nodes"] == 4)
+        wait(lambda: get("/dashboard").json()["active_nodes"] == 3)
         data = os.urandom(2_500_000)
         r = requests.post(API + "/upload", files={"file": ("test file.bin", data)})
         assert r.status_code == 201 and len(r.json()["chunks"]) == 3
@@ -26,7 +24,7 @@ def test_system():
         assert get("/dashboard").json()["total_files"] == 1
         assert get("/download/test%20file.bin").content == data
         procs["node-1"].kill()
-        wait(lambda: get("/dashboard").json()["active_nodes"] == 3)
+        wait(lambda: get("/dashboard").json()["active_nodes"] == 2)
         assert get("/download/test%20file.bin").content == data
         wait(lambda: all(len(set(c["nodes"]) - {"node-1"}) == 2 for c in get("/files/test%20file.bin").json()["chunks"]))
         assert requests.delete(API + "/files/test%20file.bin").ok

@@ -1,13 +1,12 @@
 # Data
 
-The system stores arbitrary files, so there is **no external dataset**. Inputs are produced by a
-seeded generator (`generate.py`): same seed, same bytes, on every machine.
+This project (a distributed file store) has **no external dataset**: its input is any file.
 
-| What | Where | Size | In Git? |
-|---|---|---|---|
-| Demo sample (2 MB text-like + 1.5 MB random) | `data/sample/` | 3.5 MB | yes (< 5 MB, runs offline) |
-| Benchmark input (text-like, seed 42) | `data/bench_input.bin` | 64 MB (default) | no, created by `bash data/download.sh` |
+| Item | Details |
+|------|---------|
+| Source | Generated locally with a fixed seed (`random.Random(42)`), so every run uses identical bytes |
+| Size | `data/sample/` is under 5 MB (committed). Larger files are generated on demand |
+| Licence | Not applicable: synthetic random bytes, no third-party data |
 
-* Change the benchmark size: `BENCH_MB=256 bash data/download.sh`
-* "text" = compressible data (realistic compression work); "random" = incompressible data.
-* Licence: generated data, no third-party licence.
+- `bash data/download.sh [MB]` generates `data/generated/seed42_<MB>MB.bin` (default 64 MB). It is git-ignored; never commit it.
+- `data/sample/` is a tiny sample so the demo runs offline.

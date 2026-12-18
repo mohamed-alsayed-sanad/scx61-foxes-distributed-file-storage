@@ -1,23 +1,13 @@
-# make up | run | test | bench | fail | down        (all MPI work happens inside the `mpi` container)
-EXEC = docker compose exec -T mpi
-
-up:
+# up / run / bench / test / down
+.PHONY: up run bench test down
+up:      ## start the Docker cluster
 	docker compose up -d --build
-
-run:
-	$(EXEC) bash run.sh run
-
-test:
-	$(EXEC) bash run.sh test
-
-bench:
-	$(EXEC) bash run.sh bench
-
-fail:      # live REST system: stop a storage node and watch it being re-replicated
-	docker compose stop storage-node-1
-	@echo "open http://localhost:5000/dashboard - the node goes offline after 10 s, chunks are re-replicated"
-
+run:     ## upload + download a sample file through the Docker cluster and verify it
+	docker compose exec web sh -c "python src/distributed/client.py upload data/sample/sample_2_5MB.bin && cd /tmp && python /app/src/distributed/client.py download sample_2_5MB.bin && cmp sample_2_5MB.bin /app/data/sample/sample_2_5MB.bin && echo 'OK: downloaded file is identical to the original'"
+bench:   ## 1,2,4,6 workers x 3 runs inside Docker -> results.csv + docs/speedup.png
+	docker compose --profile bench run --rm bench
+test:    ## correctness (serial == distributed) then the full system test
+	python tests/test_correctness.py
+	python tests/test_system.py
 down:
 	docker compose down
-
-.PHONY: up run test bench fail down

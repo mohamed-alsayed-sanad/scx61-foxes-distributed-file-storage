@@ -59,14 +59,7 @@ def upload():
     while data := f.stream.read(2**20):
         c = {"idx": len(chunks), "chunk": uuid.uuid4().hex, "size": len(data), "sha": hashlib.sha256(data).hexdigest(), "nodes": []}
         chunks.append(c)
-        for n in sorted(
-            nodes.values(),
-            key=lambda n: (
-                n["used"] / n["capacity"]
-                if n["capacity"] > 0
-                else float("inf")
-            ),
-        ):
+        for n in sorted(nodes.values(), key=lambda n: n["used"]):
             if n["capacity"] - n["used"] >= len(data) and send("PUT", n, c["chunk"], data=data):
                 c["nodes"].append(n["id"]); n["used"] += len(data)
             if len(c["nodes"]) == 2: break

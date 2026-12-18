@@ -5,11 +5,7 @@ venv/
 .idea/
 .vscode/
 *.db
+# runtime storage of the local cluster
 .runtime/
-.bench_tmp/
-# big generated datasets stay out of Git; the README, scripts and the small sample are kept
-data/*
-!data/README.md
-!data/download.sh
-!data/generate.py
-!data/sample/
+# big generated datasets (the sample stays committed)
+data/generated/

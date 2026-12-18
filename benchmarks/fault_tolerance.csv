@@ -1,0 +1,4 @@
+run,readable_right_after_kill,seconds_to_detect,seconds_to_full_replication,readable_after_repair
+1,True,9.6,9.9,True
+2,True,9.6,19.7,True
+3,True,9.7,19.8,True
