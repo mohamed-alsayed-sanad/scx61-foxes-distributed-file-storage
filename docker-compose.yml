@@ -1,6 +1,57 @@
+# One command starts the whole cluster:  docker compose up -d --build
+#   metadata-server + 4 storage nodes + web (REST system, http://localhost:5000)
+#   mpi                               (MPI engine container: make run / make bench / make test)
+x-app: &app
+  build: .
+  image: scx61-foxes:latest
+  restart: unless-stopped
+
+x-node: &node
+  <<: *app
+  command: python src/distributed/storage_node.py
+
 services:
-  storage-node:
-    build: .
-    container_name: storage-node
+  metadata-server:
+    <<: *app
+    command: python src/distributed/metadata_server.py
+    volumes: [meta:/app/data]
+
+  storage-node-1:
+    <<: *node
+    environment: {NODE_ID: node-1, PORT: 5101, NODE_URL: "http://storage-node-1:5101", METADATA_URL: "http://metadata-server:5001"}
+    volumes: [n1:/app/data]
+
+  storage-node-2:
+    <<: *node
+    environment: {NODE_ID: node-2, PORT: 5101, NODE_URL: "http://storage-node-2:5101", METADATA_URL: "http://metadata-server:5001"}
+    volumes: [n2:/app/data]
+
+  storage-node-3:
+    <<: *node
+    environment: {NODE_ID: node-3, PORT: 5101, NODE_URL: "http://storage-node-3:5101", METADATA_URL: "http://metadata-server:5001"}
+    volumes: [n3:/app/data]
+
+  storage-node-4:
+    <<: *node
+    environment: {NODE_ID: node-4, PORT: 5101, NODE_URL: "http://storage-node-4:5101", METADATA_URL: "http://metadata-server:5001"}
+    volumes: [n4:/app/data]
+
+  web:
+    <<: *app
+    command: python src/distributed/web.py
+    environment: {METADATA_URL: "http://metadata-server:5001"}
+    ports: ["5000:5000"]
+
+  mpi:
+    <<: *app
+    command: tail -f /dev/null
     volumes:
-      - ./data:/app/data
+      - ./benchmarks:/app/benchmarks     # results.csv / summary.csv land on the host
+      - ./docs:/app/docs                 # speedup.png lands on the host
+
+volumes:
+  meta:
+  n1:
+  n2:
+  n3:
+  n4:

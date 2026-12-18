@@ -1,0 +1,5 @@
+scenario,outcome,download_seconds_incl_mpi_startup
+no failure,recovered,1.883
+1 node crashed,recovered,1.91
+2 non-adjacent nodes crashed,recovered,1.78
+2 adjacent nodes crashed,DATA LOST (expected),0.542

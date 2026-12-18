@@ -1,0 +1,6 @@
+workers,median_s,speedup_vs_1_worker,efficiency,speedup_vs_serial
+1,9.619,1.0,1.0,1.37
+2,6.316,1.52,0.76,2.09
+4,6.839,1.41,0.35,1.93
+6,7.528,1.28,0.21,1.75
+serial,13.192,,,1.0

@@ -4,3 +4,12 @@ __pycache__/
 venv/
 .idea/
 .vscode/
+*.db
+.runtime/
+.bench_tmp/
+# big generated datasets stay out of Git; the README, scripts and the small sample are kept
+data/*
+!data/README.md
+!data/download.sh
+!data/generate.py
+!data/sample/
